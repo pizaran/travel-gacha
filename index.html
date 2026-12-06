@@ -21,9 +21,15 @@
       <fieldset class="mode">
         <legend>ガチャの種類</legend>
         <div class="chips">
-          <label class="chip"><input type="radio" name="mode" value="curated" checked><span>厳選リスト（全国<span id="curatedCount">239</span>か所）</span></label>
+          <label class="chip"><input type="radio" name="mode" value="curated" checked><span>厳選リスト（全国<span id="curatedCount">301</span>か所）</span></label>
           <label class="chip"><input type="radio" name="mode" value="nearby"><span>近場ガチャ（現在地の周辺）</span></label>
         </div>
+      </fieldset>
+
+      <fieldset class="mode curated-only">
+        <legend>パック</legend>
+        <div id="packTypeList" class="chips"></div>
+        <p id="expansionNote" class="expansion-note hidden"></p>
       </fieldset>
 
       <label class="nearby-only hidden">
@@ -35,7 +41,7 @@
         </select>
       </label>
 
-      <label class="curated-only">
+      <label class="curated-only normal-filter">
         地方
         <select id="area">
           <option value="all">どこでも</option>
@@ -48,12 +54,12 @@
         </select>
       </label>
 
-      <label class="curated-only">
+      <label class="curated-only normal-filter">
         都道府県
         <select id="pref"></select>
       </label>
 
-      <div class="field curated-only">
+      <div class="field curated-only normal-filter">
         <label for="budget">予算の上限（1人あたり・空欄なら上限なし）</label>
         <div class="input-row">
           <input id="budget" type="number" inputmode="numeric" min="0" step="1000" placeholder="例：20000">
@@ -66,7 +72,7 @@
         <p id="locationStatus" class="location-status">現在地を使わないときは、大阪（梅田）からの時間で計算します</p>
       </div>
 
-      <div class="field">
+      <div class="field normal-filter">
         <label for="durationHours">所要時間の上限（片道・選んだ移動手段でいちばん早いもの。空欄なら指定なし）</label>
         <div class="input-row">
           <input id="durationHours" type="number" inputmode="numeric" min="0" step="1" placeholder="例：2" aria-label="時間">
@@ -76,12 +82,12 @@
         </div>
       </div>
 
-      <fieldset class="transport">
+      <fieldset class="transport normal-filter">
         <legend>移動手段（複数選択OK・選ばなければ指定なし）</legend>
         <div id="transportList" class="chips"></div>
       </fieldset>
 
-      <label class="curated-only">
+      <label class="curated-only normal-filter">
         日程
         <select id="stay">
           <option value="all">どちらでも</option>
@@ -132,6 +138,7 @@
         <button id="dialogClose" class="dialog-close" type="button" aria-label="閉じる">×</button>
         <h2 id="dialogTitle"></h2>
         <div id="dialogCard" class="dialog-card card-front"></div>
+        <p id="photoCredit" class="photo-credit hidden"></p>
         <p id="dialogInfo" class="dialog-info"></p>
         <p id="dialogStatus" class="dialog-status" aria-live="polite"></p>
         <button id="checkinButton" class="sub-button" type="button">📍 現地にいるか確認する</button>
@@ -168,14 +175,18 @@
       データ：
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors（ODbL）</a>／
       <a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>（説明文は CC BY-SA）／
-      人気度（レア度）：Wikipedia閲覧数（Wikimedia Pageviews API）
+      人気度（レア度）：Wikipedia閲覧数（Wikimedia Pageviews API）／
+      カードの写真：Wikimedia Commons（各写真の作者・ライセンスはカードの詳細に表示）
     </footer>
   </main>
 
   <script src="config.js"></script>
   <script src="places.js"></script>
   <script src="popularity.js"></script>
+  <script src="genres.js"></script>
+  <script src="spots.js"></script>
   <script src="nearby.js"></script>
+  <script src="effects.js"></script>
   <script src="script.js"></script>
   <script src="collection.js"></script>
 </body>

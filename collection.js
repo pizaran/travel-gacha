@@ -36,15 +36,47 @@ function saveCollection(data) {
 
 let collection = loadCollection();
 
-// カードを1枚コレクションに入れる。初めて手に入れたなら true を返す
+// 厳選リストのカードは、今の行き先データ（観光地名・市町村・位置）を使う
+function destinationOf(c) {
+  return c.type === "curated" ? destinations.find((d) => d.name === c.name) : null;
+}
+
+function entryTitle(c) {
+  const d = destinationOf(c);
+  return d ? displayName(d) : c.name;
+}
+
+function entryPlaceLabel(c) {
+  if (c.type === "nearby") return `📍 近場・${c.category}`;
+  const d = destinationOf(c);
+  return `📍 ${c.pref}${d && d.muni ? d.muni : ""}`;
+}
+
+// 位置が新しくなった行き先は、コレクションの記録の位置も合わせる（現地確認に使うため）
+Object.values(collection).forEach((c) => {
+  const d = destinationOf(c);
+  if (d && typeof d.lat === "number") {
+    c.lat = d.lat;
+    c.lng = d.lng;
+  }
+});
+
+// カードを1枚コレクションに入れる。初めてなら "new"、レア度が上がったら "up"、それ以外は null を返す
 function addToCollection(place, rarity) {
   const key = cardKey(place);
   const now = new Date().toISOString();
   const existing = collection[key];
+  let result = null;
   if (existing) {
     existing.count += 1;
     existing.lastAt = now;
+    // 拡張パックで、持っているカードより高いレア度が出たら上げる
+    if (RARITIES.indexOf(rarity) > RARITIES.indexOf(existing.rarity)) {
+      existing.rarity = rarity;
+      result = "up";
+    }
   } else {
+    result = "new";
     const [lat, lng] = getLatLng(place);
     collection[key] = {
       key,
@@ -66,7 +98,7 @@ function addToCollection(place, rarity) {
   }
   saveCollection(collection);
   updateCollectionCount();
-  return !existing;
+  return result;
 }
 
 // ----- 写真アルバムの保存（IndexedDB） -----
@@ -209,6 +241,178 @@ function getPositionForCheckin() {
   });
 }
 
+// ----- Wikipedia の写真（まだ自分の写真がないカードに小さく出す） -----
+// 各場所の Wikipedia 記事の代表写真（Wikimedia Commons）を使う。地図やロゴは使わない。
+const THUMB_CACHE_KEY = "travel-gacha-thumbs-v1";
+// 記事の代表写真が地図・ロゴなどだった場所は、別の記事の写真を使う
+const PICTURE_TITLE_OVERRIDE = {
+  "お台場": "台場 (東京都港区)",
+  "鳴門": "鳴門の渦潮",
+  "熱海": "熱海サンビーチ",
+  "鹿児島": "鹿児島市",
+  "石垣島": "川平湾",
+  "高尾山": "高尾山薬王院",
+  "西表島": "ピナイサーラの滝",
+  "積丹半島": "神威岬",
+  "層雲峡": "層雲峡温泉",
+};
+const SKIP_IMAGE = /\.svg$|map|location|locator|logo/i;
+
+let thumbCache = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(THUMB_CACHE_KEY) || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+})();
+
+function saveThumbCache() {
+  try {
+    localStorage.setItem(THUMB_CACHE_KEY, JSON.stringify(thumbCache));
+  } catch (e) { /* 保存できなくても動作は続ける */ }
+}
+
+// カード（コレクションの記録、または行き先）の写真用の記事名
+function pictureTitle(item) {
+  if (PICTURE_TITLE_OVERRIDE[item.name]) return PICTURE_TITLE_OVERRIDE[item.name];
+  const spot = typeof SPOT_INFO !== "undefined" && !item.sources ? SPOT_INFO[item.name] : null;
+  if (spot && spot.article) return spot.article;
+  if (item.wikiTitle) return item.wikiTitle;
+  if (item.wiki) return item.wiki;
+  const p = typeof POPULARITY !== "undefined" ? POPULARITY[item.name] : null;
+  return p ? p.wiki : null;
+}
+
+// Wikimedia の画像URLだけを使う（それ以外のURLは使わない）
+function safeImageUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !/(^|\.)wikimedia\.org$/.test(u.hostname)) return null;
+    return u.href.replace(/"/g, "%22");
+  } catch (e) {
+    return null;
+  }
+}
+
+// 記事名 → { url, file } をまとめて取る（50件ずつ。結果はブラウザに覚えておく）
+// 同じ記事を同時に何度も取りに行かないよう、取得中のものは待ち合わせる
+const pendingThumbs = {};
+
+async function fetchThumbBatch(batch) {
+  const params = new URLSearchParams({
+    action: "query", prop: "pageimages", piprop: "thumbnail|name", pithumbsize: "330",
+    redirects: "1", titles: batch.join("|"), format: "json", origin: "*",
+  });
+  try {
+    const data = await fetchJson(`https://ja.wikipedia.org/w/api.php?${params}`);
+    const q = data.query || {};
+    const back = {};
+    (q.normalized || []).forEach((n) => { back[n.to] = n.from; });
+    (q.redirects || []).forEach((r) => { back[r.to] = back[r.from] || r.from; });
+    batch.forEach((t) => { thumbCache[t] = null; });
+    Object.values(q.pages || {}).forEach((page) => {
+      const original = back[page.title] || page.title;
+      const url = page.thumbnail ? safeImageUrl(page.thumbnail.source) : null;
+      const usable = url && page.pageimage && !SKIP_IMAGE.test(page.pageimage);
+      thumbCache[original] = usable ? { url, file: page.pageimage } : null;
+    });
+    saveThumbCache();
+  } catch (e) {
+    console.error(e); // つながらないときは写真なしで表示する（覚えないので次回また試す）
+  } finally {
+    batch.forEach((t) => { delete pendingThumbs[t]; });
+  }
+}
+
+async function ensureThumbs(titles) {
+  const wanted = [...new Set(titles.filter((t) => t && !(t in thumbCache)))];
+  const todo = wanted.filter((t) => !pendingThumbs[t]);
+  for (let i = 0; i < todo.length; i += 50) {
+    const batch = todo.slice(i, i + 50);
+    const promise = fetchThumbBatch(batch);
+    batch.forEach((t) => { pendingThumbs[t] = promise; });
+  }
+  await Promise.all(wanted.map((t) => pendingThumbs[t]).filter(Boolean));
+}
+
+async function getThumb(title) {
+  if (!title) return null;
+  await ensureThumbs([title]);
+  return thumbCache[title] || null;
+}
+
+// 写真の作者とライセンス（Wikimedia Commons）
+const creditCache = {};
+async function getPhotoCredit(file) {
+  if (creditCache[file]) return creditCache[file];
+  const params = new URLSearchParams({
+    action: "query", prop: "imageinfo", iiprop: "extmetadata|url",
+    iiextmetadatafilter: "Artist|LicenseShortName", titles: `File:${file}`, format: "json", origin: "*",
+  });
+  const data = await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`);
+  const page = Object.values((data.query && data.query.pages) || {})[0] || {};
+  const info = (page.imageinfo || [])[0] || {};
+  const meta = info.extmetadata || {};
+  // 作者名は HTML で来るので、文字だけを取り出す
+  const tmp = document.createElement("div");
+  tmp.innerHTML = (meta.Artist && meta.Artist.value) || "";
+  const credit = {
+    artist: tmp.textContent.trim() || "不明",
+    license: (meta.LicenseShortName && meta.LicenseShortName.value) || "ライセンス不明",
+    page: info.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
+  };
+  creditCache[file] = credit;
+  return credit;
+}
+
+// カードに絵をのせる：自分の写真があればそれを、なければ Wikipedia の写真をカード全体に出す
+// 自分の写真のカードには「訪問済み」の印を付ける
+async function applyCardArt(face, key, item) {
+  const old = face.querySelector(".card-pic");
+  if (old) old.remove(); // 前の版（写真を上半分に出していたとき）の名残を消す
+  face.classList.remove("has-pic");
+  setVisitedMark(face, false);
+
+  const own = await getPhotoUrl(key);
+  if (own) {
+    await applyPhotoToFace(face, key);
+    face.dataset.art = "own";
+    setVisitedMark(face, true);
+    return { type: "own" };
+  }
+  const thumb = await getThumb(pictureTitle(item));
+  if (!thumb) {
+    face.classList.remove("has-photo");
+    face.style.backgroundImage = "";
+    face.dataset.art = "";
+    return null;
+  }
+  face.style.backgroundImage =
+    `linear-gradient(to top, rgba(0,0,0,0.82), rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 75%), url("${thumb.url}")`;
+  face.classList.add("has-photo");
+  face.dataset.art = "wiki";
+  return { type: "wiki", file: thumb.file };
+}
+
+function setVisitedMark(face, on) {
+  let mark = face.querySelector(".card-visited");
+  if (!on) {
+    if (mark) mark.remove();
+    return;
+  }
+  if (!mark) {
+    mark = document.createElement("span");
+    mark.className = "card-visited";
+    mark.textContent = "📷 訪問済み";
+    face.appendChild(mark);
+  }
+}
+
+// パックを開けたとき、5枚分の写真を先にまとめて取っておく（script.js から呼ぶ）
+function prefetchCardArt(places) {
+  ensureThumbs(places.map(pictureTitle));
+}
+
 // ----- カードの見た目に写真をのせる -----
 async function applyPhotoToFace(face, key) {
   const url = await getPhotoUrl(key);
@@ -218,14 +422,14 @@ async function applyPhotoToFace(face, key) {
 
 // パックでカードがめくられたときに呼ばれる（script.js の flipCard から）
 function onCardRevealed(button, card) {
-  const isNew = addToCollection(card.place, card.rarity);
-  if (isNew) {
+  const result = addToCollection(card.place, card.rarity);
+  if (result) {
     const badge = document.createElement("span");
-    badge.className = "card-new";
-    badge.textContent = "NEW";
+    badge.className = result === "up" ? "card-new card-up" : "card-new";
+    badge.textContent = result === "up" ? "レア度UP!" : "NEW";
     button.querySelector(".card-front").appendChild(badge);
   }
-  applyPhotoToFace(button.querySelector(".card-front"), cardKey(card.place));
+  applyCardArt(button.querySelector(".card-front"), cardKey(card.place), card.place);
 }
 
 // ===== 画面：ガチャ / コレクションの切り替え =====
@@ -300,6 +504,7 @@ function renderCollection() {
     `厳選リスト ${curatedOwned}/${destinations.length}枚・近場 ${cards.length - curatedOwned}枚・写真 ${photos}枚（${cards.filter((c) => c.photoCount).length}か所）・コンプリートした都道府県 ${prefsDone}/47`;
 
   const list = filteredCards();
+  ensureThumbs(list.filter((c) => !c.coverId).map(pictureTitle)); // 写真をまとめて取りに行く
   collectionGrid.innerHTML = "";
   collectionEmpty.classList.toggle("hidden", list.length > 0);
   collectionEmpty.textContent = cards.length === 0
@@ -323,11 +528,11 @@ function createCollectionCard(c) {
   badge.textContent = c.rarity;
   const name = document.createElement("span");
   name.className = "card-name";
-  name.textContent = c.name;
-  const sub = document.createElement("span");
-  sub.className = "card-sub";
-  sub.textContent = c.type === "nearby" ? c.category : c.pref;
-  front.append(badge, name, sub);
+  name.textContent = entryTitle(c);
+  const place = document.createElement("span");
+  place.className = "card-place";
+  place.textContent = entryPlaceLabel(c);
+  front.append(badge, name, place);
   if (c.count > 1) {
     const count = document.createElement("span");
     count.className = "card-count";
@@ -342,7 +547,7 @@ function createCollectionCard(c) {
   }
   inner.appendChild(front);
   button.appendChild(inner);
-  applyPhotoToFace(front, c.key);
+  applyCardArt(front, c.key, c);
   button.addEventListener("click", () => openCardDialog(c.key, button));
   return button;
 }
@@ -352,6 +557,7 @@ const dialog = document.getElementById("cardDialog");
 const dialogCard = document.getElementById("dialogCard");
 const dialogTitle = document.getElementById("dialogTitle");
 const dialogInfo = document.getElementById("dialogInfo");
+const photoCredit = document.getElementById("photoCredit");
 const dialogStatus = document.getElementById("dialogStatus");
 const checkinButton = document.getElementById("checkinButton");
 const photoLabel = document.getElementById("photoLabel");
@@ -412,9 +618,34 @@ async function renderDialogCard(c) {
   badge.textContent = `${c.rarity}・${RARITY_NAMES[c.rarity]}`;
   const name = document.createElement("span");
   name.className = "card-name";
-  name.textContent = c.name;
-  dialogCard.append(badge, name);
-  await applyPhotoToFace(dialogCard, c.key);
+  name.textContent = entryTitle(c);
+  const place = document.createElement("span");
+  place.className = "card-place";
+  place.textContent = entryPlaceLabel(c);
+  dialogCard.append(badge, name, place);
+  const art = await applyCardArt(dialogCard, c.key, c);
+  renderPhotoCredit(art);
+}
+
+// カードの絵が Wikimedia の写真なら、作者とライセンスを表示する
+async function renderPhotoCredit(art) {
+  photoCredit.textContent = "";
+  photoCredit.classList.add("hidden");
+  if (!art || art.type !== "wiki") return;
+  const key = dialogKey;
+  try {
+    const credit = await getPhotoCredit(art.file);
+    if (key !== dialogKey) return;
+    const link = document.createElement("a");
+    link.href = credit.page;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = `${credit.artist} / ${credit.license}`;
+    photoCredit.append("カードの写真：", link, "（Wikimedia Commons）。現地で写真を撮ると、自分の写真に変わります");
+    photoCredit.classList.remove("hidden");
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 function renderDialogInfo(c) {
@@ -463,7 +694,7 @@ function openCardDialog(key, opener) {
   if (!c) return;
   dialogKey = key;
   if (opener) dialogOpener = opener;
-  dialogTitle.textContent = c.name;
+  dialogTitle.textContent = entryTitle(c);
   renderDialogInfo(c);
   renderDialogCard(c);
   closeViewer();

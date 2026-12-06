@@ -261,6 +261,25 @@ if (typeof EXTRA_PLACES !== "undefined") {
 // 地方は都道府県から決め直す（最初に手で書いた行き先とずれないように。例：軽井沢は長野県なので中部）
 destinations.forEach((d) => { d.area = areaOfPref(d.pref); });
 
+// ===== カードに出す観光地名と市町村（spots.js） =====
+// 例：「姫路」→ 姫路城（📍 兵庫県姫路市）。位置も、わかる場合はその観光地の位置にする
+destinations.forEach((d) => {
+  const s = typeof SPOT_INFO !== "undefined" ? SPOT_INFO[d.name] : null;
+  if (!s) return;
+  d.title = s.title;
+  d.muni = s.muni || "";
+  d.spotArticle = s.article;
+  if (typeof s.lat === "number" && typeof s.lng === "number") {
+    d.lat = s.lat;
+    d.lng = s.lng;
+  }
+});
+
+// カードや結果に出す名前（観光地名）
+function displayName(d) {
+  return d.title || d.name;
+}
+
 // ===== 人気度（Wikipedia の閲覧数）から、県ごとのレア度を決める =====
 // 同じ県の中で閲覧数が多い順に並べ、上位から C → R → SR → SSR → UR と割り当てる（穴場ほどレア）
 const RARITIES = ["C", "R", "SR", "SSR", "UR"];
@@ -403,10 +422,66 @@ function getMode() {
 }
 
 // ガチャの種類に合わせて、使う入力欄を切り替える
+// ===== 拡張パック（ジャンル別） =====
+// 通常パックは絞り込みの条件に合う行き先から、拡張パックはそのジャンル（genres.js）の行き先だけから引く
+const EXPANSION_PACKS = Object.entries(typeof GENRES !== "undefined" ? GENRES : {}).map(([id, g]) => ({
+  id,
+  name: `${g.name}拡張パック`,
+  genre: g.name,
+  places: new Set(g.places),
+}));
+
+// ジャンルの中で閲覧数が少ない（穴場）ほどレアにする。元の行き先は変えずにコピーで持つ
+const expansionCache = {};
+function expansionPlaces(exp) {
+  if (!expansionCache[exp.id]) {
+    const list = destinations.filter((d) => exp.places.has(d.name)).map((d) => ({ ...d }));
+    assignRarityByViews(list);
+    expansionCache[exp.id] = list;
+  }
+  return expansionCache[exp.id];
+}
+
+function getPackType() {
+  const checked = document.querySelector('input[name="packType"]:checked');
+  return checked ? checked.value : "normal";
+}
+
+function currentExpansion() {
+  return getMode() === "curated" ? EXPANSION_PACKS.find((p) => p.id === getPackType()) || null : null;
+}
+
+function currentPackName() {
+  if (getMode() === "nearby") return "近場パック";
+  const exp = currentExpansion();
+  return exp ? exp.name : "通常パック";
+}
+
+function renderPackTypes() {
+  const list = document.getElementById("packTypeList");
+  const chip = (value, label, checked) =>
+    `<label class="chip"><input type="radio" name="packType" value="${value}"${checked ? " checked" : ""}><span>${label}</span></label>`;
+  list.innerHTML = chip("normal", "通常パック", true) + EXPANSION_PACKS.map((p) => {
+    const n = expansionPlaces(p).length;
+    return chip(p.id, `${p.name}（${n}か所）`, false);
+  }).join("");
+  list.querySelectorAll("input").forEach((input) => input.addEventListener("change", updateModeUI));
+}
+
 function updateModeUI() {
   const nearby = getMode() === "nearby";
+  const exp = currentExpansion();
   document.querySelectorAll(".curated-only").forEach((el) => el.classList.toggle("hidden", nearby));
   document.querySelectorAll(".nearby-only").forEach((el) => el.classList.toggle("hidden", !nearby));
+  // 拡張パックのときは、絞り込みの条件を使わないので隠す
+  document.querySelectorAll(".normal-filter").forEach((el) => {
+    if (exp) el.classList.add("hidden");
+    else if (!(nearby && el.classList.contains("curated-only"))) el.classList.remove("hidden");
+  });
+  const note = document.getElementById("expansionNote");
+  note.classList.toggle("hidden", !exp);
+  note.textContent = exp ? `全国の${exp.genre}だけが出るパックです（絞り込みの条件は使いません）。レア度は${exp.genre}の中での穴場度で、持っているカードより高いレア度が出たらレア度UP！` : "";
+  packButton.textContent = `🎁 ${currentPackName()}を開ける（5枚）`;
   message.textContent = "";
 }
 
@@ -478,6 +553,9 @@ function getCandidates() {
     return nearbyCache.places.filter(durationOk);
   }
 
+  const exp = currentExpansion();
+  if (exp) return expansionPlaces(exp);
+
   const area = areaSelect.value;
   const pref = prefSelect.value;
   const maxBudget = getMaxBudget();
@@ -541,7 +619,7 @@ function pickRandom(list) {
 
 // ===== 結果を表示する =====
 function showResult(d) {
-  resultName.textContent = `🎉 ${d.name}`;
+  resultName.textContent = `🎉 ${displayName(d)}`;
   renderInfo(d, null);
   resultSpots.innerHTML = "";
 
@@ -691,7 +769,7 @@ async function loadRealRoute(d) {
 async function prepareCandidates(button) {
   message.textContent = "";
 
-  const inputError = validateInputs();
+  const inputError = currentExpansion() ? null : validateInputs();
   if (inputError) {
     resultBox.classList.add("hidden");
     message.textContent = inputError;
@@ -761,7 +839,7 @@ async function spin() {
   let count = 0;
   const totalSteps = 20;
   const timer = setInterval(() => {
-    resultName.textContent = pickRandom(candidates).name;
+    resultName.textContent = displayName(pickRandom(candidates));
     count++;
 
     if (count >= totalSteps) {
@@ -833,10 +911,17 @@ function drawPack(candidates) {
   return cards;
 }
 
+// カードに出す場所の名前（例：📍 兵庫県、近場は 📍 近場・公園）
+function cardPlaceLabel(d) {
+  if (d.sources) return `📍 近場・${d.category}`;
+  return `📍 ${d.pref}${d.muni || ""}`;
+}
+
 function cardSubtitle(d) {
   const km = getTripDistance(d);
   const kmText = km < 10 ? km.toFixed(1) : Math.round(km);
-  return `${d.sources ? d.category : d.pref}・約${kmText}km`;
+  const from = userPosition ? "現在地" : "大阪";
+  return `${from}から約${kmText}km`;
 }
 
 // カード1枚分の部品を作る（文字は textContent で入れる）
@@ -860,14 +945,17 @@ function createCard(card, index) {
   badge.textContent = card.rarity;
   const name = document.createElement("span");
   name.className = "card-name";
-  name.textContent = card.place.name;
+  name.textContent = displayName(card.place);
+  const place = document.createElement("span");
+  place.className = "card-place";
+  place.textContent = cardPlaceLabel(card.place);
   const sub = document.createElement("span");
   sub.className = "card-sub";
   sub.textContent = cardSubtitle(card.place);
   const stamp = document.createElement("span");
   stamp.className = "card-stamp";
   stamp.textContent = RARITY_NAMES[card.rarity];
-  front.append(badge, name, sub, stamp);
+  front.append(badge, name, place, sub, stamp);
 
   inner.append(back, front);
   button.appendChild(inner);
@@ -889,6 +977,10 @@ function flipCard(button, card) {
   button.classList.add("flipped");
   // めくったカードはコレクションに入る（collection.js）
   if (typeof onCardRevealed === "function") onCardRevealed(button, card);
+  // SSR・UR は紙吹雪で盛り上げる（UR はゆっくりめくれるので、めくれたころに）
+  if (typeof celebrateCard === "function") {
+    setTimeout(() => celebrateCard(card.rarity, button), card.rarity === "UR" ? 900 : 350);
+  }
   button.setAttribute("aria-label", `${card.rarity} ${card.place.name}（押すと詳しく見る）`);
   updatePackSummary();
 }
@@ -912,6 +1004,15 @@ async function openPack() {
   if (!candidates) return;
 
   currentPack = drawPack(candidates);
+  if (typeof prefetchCardArt === "function") prefetchCardArt(currentPack.map((c) => c.place));
+  // 開封の演出（光り方でレア度をほのめかす）
+  setButtonsDisabled(true);
+  packSection.classList.add("hidden");
+  try {
+    if (typeof playPackOpening === "function") await playPackOpening(currentPack, currentPackName());
+  } finally {
+    setButtonsDisabled(false);
+  }
   packCards.innerHTML = "";
   currentPack.forEach((card, i) => packCards.appendChild(createCard(card, i)));
   resultBox.classList.add("hidden");
@@ -923,7 +1024,8 @@ async function openPack() {
     message.textContent = `条件に合う行き先が${candidates.length}か所しかないため、${candidates.length}枚のパックです`;
   }
   updatePackSummary();
-  packButton.textContent = "🎁 もう1パック開ける";
+  packButton.textContent = `🎁 もう1パック開ける（${currentPackName()}）`;
+  packSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // 全部めくる（1枚ずつ少しずらしてめくる）
@@ -968,4 +1070,6 @@ function syncAreaToPref() {
 areaSelect.addEventListener("change", updatePrefOptions);
 prefSelect.addEventListener("change", syncAreaToPref);
 updatePrefOptions();
+renderPackTypes();
+updateModeUI();
 document.getElementById("curatedCount").textContent = destinations.length;
