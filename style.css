@@ -1,0 +1,830 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  background: linear-gradient(135deg, #ffecd2, #fcb69f);
+  color: #333;
+}
+
+.container {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+h1 {
+  margin-bottom: 8px;
+  font-size: 2rem;
+}
+
+.lead {
+  margin-top: 0;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  text-align: left;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.filters select {
+  padding: 10px;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.location {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.location-button {
+  padding: 10px;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #ff6b6b;
+  background: #fff;
+  border: 2px solid #ff6b6b;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.location-button:disabled {
+  color: #aaa;
+  border-color: #aaa;
+  cursor: wait;
+}
+
+.location-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.transport,
+.mode {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.transport legend,
+.mode legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip input {
+  position: absolute;
+  opacity: 0;
+}
+
+.chip > span {
+  display: inline-block;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chip input:checked + span {
+  color: #fff;
+  background: #ff6b6b;
+  border-color: #ff6b6b;
+}
+
+.chip input:focus-visible + span {
+  outline: 2px solid #333;
+  outline-offset: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field > label {
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.input-row input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.input-row span {
+  flex: none;
+  font-weight: bold;
+}
+
+.input-error {
+  border-color: #c0392b !important;
+  background: #fdecea;
+}
+
+.filters select:disabled {
+  background: #eee;
+  color: #999;
+}
+
+.spin-button {
+  width: 100%;
+  padding: 16px;
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: #fff;
+  background: #ff6b6b;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #c94c4c;
+  transition: transform 0.1s;
+}
+
+.spin-button:active {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+
+.spin-button:disabled {
+  background: #aaa;
+  box-shadow: 0 4px 0 #888;
+  cursor: not-allowed;
+}
+
+.sub-button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #d64545;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid #ff6b6b;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sub-button:disabled {
+  color: #aaa;
+  border-color: #aaa;
+  cursor: not-allowed;
+}
+
+/* ===== パック ===== */
+.pack {
+  margin-top: 24px;
+  padding: 20px 14px;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+}
+
+.pack-summary {
+  margin: 0 0 14px;
+  font-weight: bold;
+}
+
+.pack-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pack.opening .card {
+  animation: deal 0.45s ease-out backwards;
+}
+
+.pack.opening .card:nth-child(2) { animation-delay: 0.08s; }
+.pack.opening .card:nth-child(3) { animation-delay: 0.16s; }
+.pack.opening .card:nth-child(4) { animation-delay: 0.24s; }
+.pack.opening .card:nth-child(5) { animation-delay: 0.32s; }
+
+@keyframes deal {
+  from { transform: translateY(-30px) scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* カード（切符のようなデザイン） */
+.card {
+  width: 30%;
+  max-width: 120px;
+  min-width: 96px;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  perspective: 800px;
+  font: inherit;
+}
+
+.card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s;
+  transform-style: preserve-3d;
+}
+
+.card.flipped .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  backface-visibility: hidden;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+}
+
+.card:focus-visible {
+  outline: 3px solid #333;
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.card-back {
+  color: #fff;
+  background: repeating-linear-gradient(45deg, #ff6b6b 0 10px, #ff8787 10px 20px);
+  border: 3px solid #fff;
+}
+
+.card-back-mark {
+  font-size: 2rem;
+  font-weight: bold;
+}
+
+.card-back-text {
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+}
+
+.card-front {
+  transform: rotateY(180deg);
+  background: #fff;
+  border: 3px solid var(--rarity, #9aa5b1);
+  /* 切符の切り取り線 */
+  background-image: radial-gradient(circle at 0 70%, transparent 6px, #fff 7px),
+    radial-gradient(circle at 100% 70%, transparent 6px, #fff 7px);
+  background-size: 51% 100%;
+  background-position: left, right;
+  background-repeat: no-repeat;
+}
+
+.card-rarity {
+  padding: 1px 8px;
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: #fff;
+  background: var(--rarity, #9aa5b1);
+  border-radius: 999px;
+}
+
+.card-name {
+  font-size: 0.9rem;
+  font-weight: bold;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.card-sub {
+  font-size: 0.7rem;
+  color: #666;
+  text-align: center;
+}
+
+.card-stamp {
+  margin-top: 2px;
+  font-size: 0.6rem;
+  color: var(--rarity, #9aa5b1);
+  font-weight: bold;
+}
+
+.rarity-C { --rarity: #8a96a3; }
+.rarity-R { --rarity: #3b82f6; }
+.rarity-SR { --rarity: #8b5cf6; }
+.rarity-SSR { --rarity: #e0a100; }
+.rarity-UR { --rarity: #e8457a; }
+
+.rarity-SSR.flipped .card-front {
+  box-shadow: 0 0 14px rgba(224, 161, 0, 0.7);
+}
+
+.rarity-UR.flipped .card-front {
+  border-color: transparent;
+  background-image: linear-gradient(#fff, #fff),
+    linear-gradient(120deg, #ff6b6b, #ffd166, #06d6a0, #4dabf7, #b197fc, #ff6b6b);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 300% 300%;
+  animation: shine 3s linear infinite;
+  box-shadow: 0 0 16px rgba(232, 69, 122, 0.6);
+}
+
+.rarity-UR .card-rarity {
+  background: linear-gradient(120deg, #ff6b6b, #ffd166, #06d6a0, #4dabf7, #b197fc);
+}
+
+@keyframes shine {
+  from { background-position: 0 0, 0% 50%; }
+  to { background-position: 0 0, 300% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-inner,
+  .pack.opening .card,
+  .rarity-UR.flipped .card-front,
+  .pop {
+    transition: none;
+    animation: none;
+  }
+}
+
+.result {
+  margin-top: 24px;
+  padding: 24px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.result-name {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: bold;
+}
+
+.result-info {
+  color: #888;
+  font-size: 0.9rem;
+}
+
+.result-detail {
+  text-align: left;
+}
+
+.result-detail h2 {
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+
+.result-detail ul {
+  margin-top: 0;
+  padding-left: 20px;
+}
+
+.result-note {
+  font-size: 0.75rem;
+  color: #999;
+}
+
+.result-detail a {
+  color: #d64545;
+}
+
+.credit {
+  margin-top: 32px;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+.credit a {
+  color: #555;
+}
+
+.message {
+  margin-top: 16px;
+  color: #c0392b;
+  font-weight: bold;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 結果が出たときに少し弾む演出 */
+.pop {
+  animation: pop 0.4s ease-out;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+/* ===== タブ ===== */
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 0;
+}
+
+.tab {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px;
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: #d64545;
+  background: rgba(255, 255, 255, 0.6);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.tab.active {
+  color: #fff;
+  background: #ff6b6b;
+}
+
+.tab:focus-visible {
+  outline: 3px solid #333;
+  outline-offset: 2px;
+}
+
+/* ===== コレクション ===== */
+.collection {
+  margin-top: 20px;
+  padding: 20px 14px;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 16px;
+  text-align: left;
+}
+
+.collection-lead {
+  margin-top: 0;
+  font-size: 0.9rem;
+}
+
+.collection-summary {
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.collection-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.collection-filter select {
+  padding: 10px;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.collection-empty {
+  text-align: center;
+  color: #666;
+}
+
+/* 写真がのったカード：文字を白くして下に寄せる */
+.card-front.has-photo {
+  justify-content: flex-end;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+}
+
+.card-front.has-photo .card-sub,
+.card-front.has-photo .card-stamp {
+  color: #f1f1f1;
+}
+
+.card-front.has-photo .card-name {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.card-new,
+.card-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  font-size: 0.65rem;
+  font-weight: bold;
+  color: #fff;
+  background: #e8457a;
+  border-radius: 999px;
+}
+
+.card-count {
+  background: #555;
+}
+
+/* ===== カード詳細ダイアログ ===== */
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.dialog-box {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px 20px;
+  background: #fff;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.dialog-box h2 {
+  margin: 0 32px 12px;
+  font-size: 1.3rem;
+}
+
+.dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  font-size: 1.5rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.dialog-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 200px;
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 12px;
+  padding: 12px;
+  border-radius: 12px;
+  transform: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.dialog-card .card-name {
+  font-size: 1.1rem;
+}
+
+.dialog-info {
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.dialog-status {
+  min-height: 1.5em;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.dialog-status.ok { color: #1f8a4c; }
+.dialog-status.ng { color: #c0392b; }
+
+.photo-button {
+  display: block;
+  margin-top: 12px;
+}
+
+.photo-button:focus-within {
+  outline: 3px solid #333;
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.text-button {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  color: #555;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.confirm {
+  margin-top: 8px;
+  padding: 12px;
+  background: #fdecea;
+  border-radius: 10px;
+}
+
+.confirm p {
+  margin-top: 0;
+  font-size: 0.9rem;
+}
+
+.danger-button {
+  min-height: 44px;
+  padding: 8px 20px;
+  font-weight: bold;
+  color: #fff;
+  background: #c0392b;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* URの虹色の枠の設定が写真を引き伸ばさないように、写真があるときは上書きする */
+.card.rarity-UR.flipped .card-front.has-photo {
+  border-color: var(--rarity);
+  background-size: cover;
+  background-position: center;
+  background-origin: padding-box;
+  background-clip: padding-box;
+  animation: none;
+}
+
+/* ===== 旅のアルバム ===== */
+.album {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+  text-align: left;
+}
+
+.album h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.album-empty {
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.album-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: #eee;
+  cursor: pointer;
+}
+
+.album-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.album-thumb:focus-visible {
+  outline: 3px solid #333;
+  outline-offset: 2px;
+}
+
+.album-cover-mark {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  font-size: 0.65rem;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(232, 69, 122, 0.9);
+  border-radius: 999px;
+}
+
+.card-photos {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  font-size: 0.65rem;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 999px;
+}
+
+.photo-viewer {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.viewer-img {
+  display: block;
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  background: #111;
+  border-radius: 10px;
+}
+
+.viewer-date {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.viewer-cover {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: #e8457a;
+}
+
+.viewer-memo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.viewer-memo textarea {
+  padding: 10px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: normal;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  resize: vertical;
+}

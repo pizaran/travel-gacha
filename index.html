@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅行先ガチャ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <h1>🎰 旅行先ガチャ</h1>
+    <p class="lead">条件を選んでガチャを回すと、次の旅行先が決まります（大阪出発の想定）</p>
+
+    <nav class="tabs" role="tablist" aria-label="画面の切り替え">
+      <button id="tabGacha" class="tab active" type="button" role="tab" aria-selected="true">🎰 ガチャ</button>
+      <button id="tabCollection" class="tab" type="button" role="tab" aria-selected="false">📚 コレクション（<span id="collectionCount">0</span>）</button>
+    </nav>
+
+    <div id="gachaView">
+    <section class="filters">
+      <fieldset class="mode">
+        <legend>ガチャの種類</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="mode" value="curated" checked><span>厳選リスト（全国<span id="curatedCount">239</span>か所）</span></label>
+          <label class="chip"><input type="radio" name="mode" value="nearby"><span>近場ガチャ（現在地の周辺）</span></label>
+        </div>
+      </fieldset>
+
+      <label class="nearby-only hidden">
+        探す範囲（現在地から）
+        <select id="radius">
+          <option value="2">2km以内</option>
+          <option value="5" selected>5km以内</option>
+          <option value="10">10km以内</option>
+        </select>
+      </label>
+
+      <label class="curated-only">
+        地方
+        <select id="area">
+          <option value="all">どこでも</option>
+          <option value="近畿">近畿</option>
+          <option value="中部">中部・北陸</option>
+          <option value="中国・四国">中国・四国</option>
+          <option value="関東">関東</option>
+          <option value="九州・沖縄">九州・沖縄</option>
+          <option value="北海道・東北">北海道・東北</option>
+        </select>
+      </label>
+
+      <label class="curated-only">
+        都道府県
+        <select id="pref"></select>
+      </label>
+
+      <div class="field curated-only">
+        <label for="budget">予算の上限（1人あたり・空欄なら上限なし）</label>
+        <div class="input-row">
+          <input id="budget" type="number" inputmode="numeric" min="0" step="1000" placeholder="例：20000">
+          <span>円</span>
+        </div>
+      </div>
+
+      <div class="location">
+        <button id="locationButton" type="button" class="location-button">📍 現在地を使う</button>
+        <p id="locationStatus" class="location-status">現在地を使わないときは、大阪（梅田）からの時間で計算します</p>
+      </div>
+
+      <div class="field">
+        <label for="durationHours">所要時間の上限（片道・選んだ移動手段でいちばん早いもの。空欄なら指定なし）</label>
+        <div class="input-row">
+          <input id="durationHours" type="number" inputmode="numeric" min="0" step="1" placeholder="例：2" aria-label="時間">
+          <span>時間</span>
+          <input id="durationMinutes" type="number" inputmode="numeric" min="0" max="59" step="5" placeholder="例：30" aria-label="分">
+          <span>分</span>
+        </div>
+      </div>
+
+      <fieldset class="transport">
+        <legend>移動手段（複数選択OK・選ばなければ指定なし）</legend>
+        <div id="transportList" class="chips"></div>
+      </fieldset>
+
+      <label class="curated-only">
+        日程
+        <select id="stay">
+          <option value="all">どちらでも</option>
+          <option value="day">日帰り</option>
+          <option value="stay">泊まり</option>
+        </select>
+      </label>
+    </section>
+
+    <button id="packButton" class="spin-button">🎁 パックを開ける（5枚）</button>
+    <button id="spinButton" class="sub-button">1回だけ回す</button>
+
+    <section id="pack" class="pack hidden" aria-live="polite">
+      <p id="packSummary" class="pack-summary"></p>
+      <div id="packCards" class="pack-cards"></div>
+      <button id="revealAll" type="button" class="sub-button">全部めくる</button>
+    </section>
+
+    <section id="result" class="result hidden">
+      <p id="resultName" class="result-name"></p>
+      <div id="resultDetail" class="result-detail hidden">
+        <p id="resultInfo" class="result-info"></p>
+        <p id="resultComment"></p>
+        <h2 id="spotsTitle">おすすめスポット</h2>
+        <ul id="resultSpots"></ul>
+        <h2 id="routeTitle">行き方の目安</h2>
+        <ul id="resultRoutes"></ul>
+        <p id="routeNote" class="result-note"></p>
+      </div>
+    </section>
+
+    <p id="message" class="message"></p>
+    </div>
+
+    <section id="collectionView" class="collection hidden" aria-label="コレクション">
+      <p class="collection-lead">集めたカードの場所に実際に行くと、その場所のアルバムに写真を追加できます。お気に入りの1枚をカードの絵にしよう。</p>
+      <p id="collectionSummary" class="collection-summary"></p>
+      <label class="collection-filter">
+        表示するカード
+        <select id="collectionFilter"></select>
+      </label>
+      <p id="collectionEmpty" class="collection-empty hidden"></p>
+      <div id="collectionGrid" class="pack-cards collection-grid"></div>
+    </section>
+
+    <div id="cardDialog" class="dialog hidden" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <div class="dialog-box">
+        <button id="dialogClose" class="dialog-close" type="button" aria-label="閉じる">×</button>
+        <h2 id="dialogTitle"></h2>
+        <div id="dialogCard" class="dialog-card card-front"></div>
+        <p id="dialogInfo" class="dialog-info"></p>
+        <p id="dialogStatus" class="dialog-status" aria-live="polite"></p>
+        <button id="checkinButton" class="sub-button" type="button">📍 現地にいるか確認する</button>
+        <label id="photoLabel" class="spin-button photo-button hidden"><input id="photoInput" type="file" accept="image/*" capture="environment" multiple class="visually-hidden"><span>📷 写真を追加する</span></label>
+
+        <section id="albumSection" class="album">
+          <h3 id="albumTitle">旅のアルバム</h3>
+          <p id="albumEmpty" class="album-empty hidden"></p>
+          <div id="albumGrid" class="album-grid"></div>
+        </section>
+
+        <section id="photoViewer" class="photo-viewer hidden" aria-label="写真">
+          <button id="closeViewer" class="text-button" type="button">← アルバムに戻る</button>
+          <img id="viewerImg" class="viewer-img" alt="">
+          <p id="viewerDate" class="viewer-date"></p>
+          <p id="viewerCover" class="viewer-cover hidden">この写真がカードの絵になっています</p>
+          <label class="viewer-memo">
+            メモ（200文字まで）
+            <textarea id="viewerMemo" maxlength="200" rows="3" placeholder="例：夕日がきれいだった"></textarea>
+          </label>
+          <button id="saveMemo" class="sub-button" type="button">メモを保存</button>
+          <button id="setCover" class="sub-button" type="button">この写真をカードの絵にする</button>
+          <button id="deleteViewerPhoto" class="text-button" type="button">この写真を消す</button>
+          <div id="confirmDelete" class="confirm hidden">
+            <p>この写真を消しますか？消した写真は元に戻せません。</p>
+            <button id="confirmDeleteYes" class="danger-button" type="button">消す</button>
+            <button id="confirmDeleteNo" class="text-button" type="button">やめる</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="credit">
+      データ：
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors（ODbL）</a>／
+      <a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>（説明文は CC BY-SA）／
+      人気度（レア度）：Wikipedia閲覧数（Wikimedia Pageviews API）
+    </footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="places.js"></script>
+  <script src="popularity.js"></script>
+  <script src="nearby.js"></script>
+  <script src="script.js"></script>
+  <script src="collection.js"></script>
+</body>
+</html>
