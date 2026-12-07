@@ -949,6 +949,7 @@ h1 {
 }
 
 .stage-pack.glow-white,
+.stage-pack.glow-purple,
 .stage-pack.glow-gold,
 .stage-pack.glow-rainbow {
   transform: none;
@@ -956,6 +957,17 @@ h1 {
 
 .stage-pack.glow-white {
   box-shadow: 0 0 30px 8px rgba(255, 255, 255, 0.6);
+}
+
+.stage-pack.glow-purple {
+  border-color: #c4b5fd;
+  box-shadow: 0 0 36px 12px rgba(139, 92, 246, 0.85);
+  animation: pack-pulse 0.7s ease-in-out infinite alternate;
+}
+
+/* 昇格演出の前に、パックが小刻みに震える */
+.stage-pack.tremble {
+  animation: pack-shake 0.08s linear infinite;
 }
 
 .stage-pack.glow-gold {
@@ -991,6 +1003,11 @@ h1 {
 .gold-text {
   color: #ffd166;
   text-shadow: 0 0 12px rgba(255, 200, 60, 0.9);
+}
+
+.purple-text {
+  color: #c4b5fd;
+  text-shadow: 0 0 12px rgba(139, 92, 246, 0.9);
 }
 
 .rainbow-text {
@@ -1138,7 +1155,330 @@ h1 {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(177, 151, 252, 0.5) 50%, rgba(77, 171, 247, 0) 75%);
 }
 
+/* UR のときは画面ごと揺れる */
+main.quake,
+.stage.quake {
+  animation: quake 0.12s linear 5;
+}
+
+@keyframes quake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-4px, 2px); }
+  50% { transform: translate(3px, -3px); }
+  75% { transform: translate(-2px, -2px); }
+}
+
+/* SR はめくったときに光が横切る */
+.card.shimmer .card-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.75) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: shimmer 0.9s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -40% 0; }
+}
+
+/* 1回ガチャの結果が決まったとき */
+.result-pop {
+  animation: pop 0.45s ease-out;
+}
+
+/* ===== 地方ごとの当たり演出（SSR・UR） ===== */
+.region-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  animation: region-fade 3.8s ease-in-out forwards;
+}
+
+@keyframes region-fade {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.region-tint {
+  position: absolute;
+  inset: 0;
+}
+
+/* 舞うもの：色は color で、形は shape-◯◯ で変える */
+.region-piece {
+  position: absolute;
+  top: -20px;
+  width: calc(12px * var(--size, 1));
+  height: calc(12px * var(--size, 1));
+  background: currentColor;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.motion-fall .region-piece { animation-name: piece-fall; }
+.motion-rise .region-piece { top: auto; bottom: -24px; animation-name: piece-rise; }
+.motion-twinkle .region-piece { animation-name: piece-twinkle; animation-timing-function: ease-in-out; }
+
+@keyframes piece-fall {
+  from { transform: translate(0, 0) rotate(0); opacity: 1; }
+  to { transform: translate(var(--drift), 108vh) rotate(540deg); opacity: 0.9; }
+}
+
+@keyframes piece-rise {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(var(--drift), -85vh) scale(1.3); opacity: 0; }
+}
+
+@keyframes piece-twinkle {
+  0%, 100% { transform: scale(0.2); opacity: 0; }
+  50% { transform: scale(1.2); opacity: 1; }
+}
+
+.shape-snow { border-radius: 50%; box-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
+.shape-dot { border-radius: 50%; box-shadow: 0 0 10px 2px currentColor; }
+.shape-spark { width: calc(5px * var(--size, 1)); border-radius: 3px; box-shadow: 0 0 8px 2px currentColor; }
+.shape-petal { width: calc(13px * var(--size, 1)); height: calc(9px * var(--size, 1)); border-radius: 100% 0 100% 0; }
+.shape-leaf { width: calc(14px * var(--size, 1)); border-radius: 0 100% 0 100%; }
+.shape-steam { width: calc(46px * var(--size, 1)); height: calc(46px * var(--size, 1)); border-radius: 50%; filter: blur(8px); }
+.shape-flower {
+  width: calc(16px * var(--size, 1));
+  height: calc(16px * var(--size, 1));
+  background: radial-gradient(circle, #ffd166 0 18%, transparent 20%),
+    radial-gradient(circle at 50% 15%, currentColor 0 28%, transparent 30%),
+    radial-gradient(circle at 85% 45%, currentColor 0 28%, transparent 30%),
+    radial-gradient(circle at 70% 85%, currentColor 0 28%, transparent 30%),
+    radial-gradient(circle at 30% 85%, currentColor 0 28%, transparent 30%),
+    radial-gradient(circle at 15% 45%, currentColor 0 28%, transparent 30%);
+}
+
+/* 景色：富士山と夕日 */
+.region-scene {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.scene-fuji {
+  width: min(120vw, 900px);
+  height: 42vh;
+  background: linear-gradient(to bottom, #ffffff 0 18%, #5b6c9a 19% 100%);
+  clip-path: polygon(0 100%, 38% 12%, 46% 6%, 54% 6%, 62% 12%, 100% 100%);
+  opacity: 0.85;
+  animation: scene-up 0.8s ease-out both;
+}
+
+.scene-sun {
+  bottom: 22vh;
+  width: 34vmin;
+  height: 34vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3b0, #ffb347 55%, #ff7b39);
+  box-shadow: 0 0 60px 20px rgba(255, 170, 70, 0.6);
+  animation: scene-up 1s ease-out both;
+}
+
+@keyframes scene-up {
+  from { transform: translate(-50%, 40%); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 0.9; }
+}
+
+/* 地方の名前の帯 */
+.region-banner {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 90vw;
+  padding: 12px 22px;
+  color: #fff;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid var(--rarity, #fff);
+  border-radius: 14px;
+  box-shadow: 0 0 24px var(--rarity, #fff);
+  transform: translate(-50%, -50%);
+  animation: banner-in 0.5s 0.25s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.region-banner-label {
+  font-size: clamp(1.3rem, 6vw, 1.9rem);
+  font-weight: bold;
+  line-height: 1.2;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.region-banner-place {
+  font-size: 0.95rem;
+  font-weight: bold;
+}
+
+@keyframes banner-in {
+  from { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* パックの種類ごとの開封演出：舞うものは背景の上・パックの下に */
+.region-fx.in-stage {
+  position: absolute;
+  z-index: 0;
+  animation: none;
+}
+
+.region-fx.in-stage .region-piece {
+  animation-iteration-count: infinite;
+}
+
+.stage.themed .stage-pack,
+.stage.themed .stage-text {
+  z-index: 1;
+}
+
+.stage.themed .stage-skip,
+.stage.themed .stage-flash {
+  z-index: 2;
+}
+
+.stage-pack-mark {
+  font-size: 2.6rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+/* 滝：まっすぐ流れ落ちる水 */
+.shape-stream {
+  width: 3px;
+  height: calc(70px * var(--size, 1));
+  border-radius: 2px;
+}
+
+.motion-pour .region-piece {
+  animation-name: piece-pour;
+}
+
+@keyframes piece-pour {
+  from { transform: translateY(0); opacity: 0.9; }
+  to { transform: translateY(110vh); opacity: 0.6; }
+}
+
+/* 通常パックの確定演出（当たりが入っているときだけ。地方は関係なく同じ） */
+.stage {
+  transition: opacity 0.25s, background-color 0.3s;
+}
+
+.stage.blackout {
+  background: #000;
+}
+
+.stage.blackout .stage-pack {
+  filter: brightness(0.25);
+  transition: filter 0.3s;
+}
+
+.stage-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 170vmax;
+  height: 170vmax;
+  margin: -85vmax 0 0 -85vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.55;
+  animation: rays-spin 6s linear infinite, rays-in 0.5s ease-out both;
+}
+
+.rays-SSR {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 209, 102, 0.75) 0 6deg, rgba(255, 209, 102, 0) 6deg 18deg);
+}
+
+.rays-UR {
+  background: repeating-conic-gradient(from 0deg, #ff6b6b 0 5deg, transparent 5deg 12deg, #ffd166 12deg 17deg, transparent 17deg 24deg, #06d6a0 24deg 29deg, transparent 29deg 36deg, #4dabf7 36deg 41deg, transparent 41deg 48deg, #b197fc 48deg 53deg, transparent 53deg 60deg);
+}
+
+@keyframes rays-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rays-in {
+  from { opacity: 0; transform: scale(0.3); }
+}
+
+.stage-cutin {
+  position: absolute;
+  top: 8%;
+  left: -10%;
+  z-index: 3;
+  width: 120%;
+  padding: 10px 0;
+  color: #fff;
+  font-size: clamp(1.6rem, 8vw, 2.4rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  transform: rotate(-6deg);
+  pointer-events: none;
+  animation: cutin 1.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.cutin-SSR {
+  background: linear-gradient(90deg, rgba(224, 161, 0, 0), #e0a100 15%, #ffd166 50%, #e0a100 85%, rgba(224, 161, 0, 0));
+}
+
+.cutin-UR {
+  background: linear-gradient(90deg, rgba(255, 107, 107, 0), #ff6b6b 12%, #ffd166 30%, #06d6a0 50%, #4dabf7 70%, #b197fc 88%, rgba(177, 151, 252, 0));
+}
+
+@keyframes cutin {
+  0% { transform: translateX(110%) rotate(-6deg); }
+  25% { transform: translateX(0) rotate(-6deg); }
+  80% { transform: translateX(0) rotate(-6deg); opacity: 1; }
+  100% { transform: translateX(-110%) rotate(-6deg); opacity: 0; }
+}
+
+/* 効果音のオン・オフ（右上） */
+.sound-toggle {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  font-size: 1.3rem;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #e5c3b5;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.sound-toggle:focus-visible {
+  outline: 3px solid #e8457a;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .region-fx,
+  main.quake,
+  .stage.quake,
+  .card.shimmer .card-front::after,
+  .result-pop,
   .card.rarity-UR:not(.flipped),
   .card.rarity-UR:not(.flipped) .card-back,
   .card.burst {

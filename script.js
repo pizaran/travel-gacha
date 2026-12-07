@@ -836,19 +836,28 @@ async function spin() {
   resultBox.classList.remove("hidden");
   resultDetail.classList.add("hidden");
 
+  // だんだん遅くなるルーレット（カチッ、カチッ…と音が鳴る）
   let count = 0;
-  const totalSteps = 20;
-  const timer = setInterval(() => {
+  const totalSteps = 22;
+  resultName.classList.remove("result-pop");
+  const step = () => {
     resultName.textContent = displayName(pickRandom(candidates));
+    if (typeof Sound !== "undefined") Sound.play("tick");
     count++;
-
     if (count >= totalSteps) {
-      clearInterval(timer);
       showResult(final);
+      void resultName.offsetWidth;
+      resultName.classList.add("result-pop");
+      if (typeof Sound !== "undefined") Sound.play("result");
       setButtonsDisabled(false);
       spinButton.textContent = "もう1回だけ回す";
+      return;
     }
-  }, 80);
+    // 最後の数回はゆっくり
+    const left = totalSteps - count;
+    setTimeout(step, left > 6 ? 70 : 70 + (6 - left) * 55);
+  };
+  step();
 }
 
 // ===== レア度 =====
@@ -975,11 +984,12 @@ function createCard(card, index) {
 function flipCard(button, card) {
   if (button.classList.contains("flipped")) return;
   button.classList.add("flipped");
+  if (typeof Sound !== "undefined") Sound.play("flip");
   // めくったカードはコレクションに入る（collection.js）
   if (typeof onCardRevealed === "function") onCardRevealed(button, card);
   // SSR・UR は紙吹雪で盛り上げる（UR はゆっくりめくれるので、めくれたころに）
   if (typeof celebrateCard === "function") {
-    setTimeout(() => celebrateCard(card.rarity, button), card.rarity === "UR" ? 900 : 350);
+    setTimeout(() => celebrateCard(card.rarity, button, card.place), card.rarity === "UR" ? 900 : 300);
   }
   button.setAttribute("aria-label", `${card.rarity} ${card.place.name}（押すと詳しく見る）`);
   updatePackSummary();
@@ -1009,7 +1019,7 @@ async function openPack() {
   setButtonsDisabled(true);
   packSection.classList.add("hidden");
   try {
-    if (typeof playPackOpening === "function") await playPackOpening(currentPack, currentPackName());
+    if (typeof playPackOpening === "function") await playPackOpening(currentPack, currentPackName(), currentExpansion() ? currentExpansion().id : null);
   } finally {
     setButtonsDisabled(false);
   }
